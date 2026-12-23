@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-const VER="2.0",KEY="palestra123",$=i=>document.getElementById(i),app=$("app");
+const VER="2.1",KEY="palestra123",$=i=>document.getElementById(i),app=$("app");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const blank=()=>({v:1,next:"1",log:[],base:{},draft:null,backup:null});
 let st=load(),view="home",stopAnim=null,sel=null,offline=false,lock=null,ac=null;
@@ -41,7 +41,10 @@ function home(){const d=st.draft,n=d?d.p:st.next,pw=thisWeek(s=>s.p==="P"),gw=th
  stops.push(ANIM.stage($("hf"),EX[HERO[n][0]],HERO[n][1]));
  app.querySelectorAll(".tile").forEach(b=>b.onclick=()=>{const p=b.dataset.p;if(!st.draft||!count(st.draft))return start(p);ask("Hai "+PLAN[st.draft.p].n+" in corso","Terminala o eliminala prima di iniziarne un'altra.","Riprendi quella",()=>go("lavoro"))})}
 const rows=id=>{const x=EX[id];return x.sec&&x.lato?x.sets*2:x.sets};
-function start(p){audio();st.draft={p,at:Date.now(),pg:0,ex:{},note:""};flat(p).forEach(id=>st.draft.ex[id]={s:Array.from({length:rows(id)},()=>({k:"",r:"",ok:0})),w:[]});save();go("lavoro")}
+function start(p){audio();st.draft={p,at:Date.now(),pg:0,ex:{},note:""};flat(p).forEach(id=>st.draft.ex[id]=empty(id));save();go("lavoro")}
+/* seduta iniziata con una versione precedente della scheda: aggiunge i nuovi esercizi, tiene solo le serie fatte dei vecchi */
+function align(){const d=st.draft;if(!d||!PLAN[d.p]||!d.ex)return;const ids=flat(d.p);for(const id in d.ex)if(!ids.includes(id)){const e=d.ex[id];e.s=EX[id]&&Array.isArray(e.s)?e.s.filter(s=>s.ok):[];if(!e.s.length)delete d.ex[id]}ids.forEach(id=>{if(!d.ex[id])d.ex[id]=empty(id)})}
+const empty=id=>({s:Array.from({length:rows(id)},()=>({k:"",r:"",ok:0})),w:[]});
 const count=d=>Object.values(d.ex).reduce((a,e)=>a+e.s.filter(s=>s.ok).length,0),total=d=>Object.values(d.ex).reduce((a,e)=>a+e.s.length,0);
 const recT=s=>s%60?(s>60?Math.floor(s/60)+"'"+s%60+'"':s+'"'):s/60+"'";
 /* una pagina = un esercizio o un superset */
@@ -58,7 +61,7 @@ function lavoro(){clear();const d=st.draft;if(!d)return go("home");const P=pages
  <div class="body"><div class="nm"><h1>${x.n}</h1><button class="b" id="inf">Info</button></div>
  <p class="meta">${x.sets} × ${x.rep}${x.sec?" s":""}${x.lato?" per lato":""}, recupero ${recT(x.rec)}${x.rir?", RIR "+x.rir:""}${x.alt?". "+x.alt:""}</p>${ready(id)?`<p class="up">La volta scorsa hai chiuso tutto: aumenta il carico</p>`:""}
  ${q?`<div class="entry"><p class="st"><b>${stepName(q,g)}</b>${nx?` poi subito ${nx}`:g.ids.length>1?" poi recuperi":""}</p>${x.sec?"":`<div class="ed ${x.body?"one":""}">${x.body?"":stepper("k",s.k,"kg",INC[id]||2.5)}${stepper("r",s.r,x.body?"ripetizioni":"rip.",1)}</div>`}
- <button class="go" id="ok">${x.sec?(s.ok?"Rifai "+x.sec+" secondi":"Avvia "+x.sec+" secondi"):s.ok?"Salva la correzione":g.ids.length>1?x.n+" fatto":"Serie "+(q.i+1)+" fatta"}</button>
+ <button class="go" id="ok">${x.sec?(s.ok?"Rifai "+x.sec+" secondi":"Avvia "+x.sec+" secondi"):s.ok?"Salva la correzione":g.ids.length>1?(id===g.ids[0]?"Curl":"Push down")+" fatto":"Serie "+(q.i+1)+" fatta"}</button>
  ${s.ok?`<button class="lnk" id="undo">Segna come non fatta</button>`:x.body?"":`<button class="lnk" id="warm">Segna come riscaldamento</button>`}</div>`
  :`<div class="entry"><p class="st"><b>Esercizio completato</b></p><button class="go" id="${all?"fin":"nxt"}">${all?"Termina "+PLAN[d.p].n:"Vai al prossimo"}</button></div>`}
  <table class="log ${g.ids.length>1?"sup":""}"><thead><tr><th scope="col">Serie</th><th scope="col">Oggi</th><th scope="col">Ultima volta</th></tr></thead><tbody>${g.ids.map(i=>d.ex[i].w.map((w,k)=>`<tr class="w"><th scope="row">Risc.</th><td><button data-dw="${i}" data-k="${k}" aria-label="Togli il riscaldamento ${esc(setTx(i,w))}">${setTx(i,w)}<span>Togli</span></button></td><td></td></tr>`).join("")).join("")}
@@ -127,8 +130,8 @@ const okSets=a=>Array.isArray(a)&&a.every(s=>s&&typeof s.r==="number"&&(s.k==nul
 function valid(d){return d&&d.v===1&&["1","2","3"].includes(d.next)&&Array.isArray(d.log)&&d.log.every(s=>PLAN[s.p]&&typeof s.at==="number"&&s.ex&&Object.keys(s.ex).every(i=>EX[i]&&okSets(s.ex[i].s)))}
 const validBase=b=>b&&typeof b==="object"&&Object.keys(b).every(i=>EX[i]&&typeof b[i].at==="number"&&(b[i].kg==null||typeof b[i].kg==="number")&&okSets(b[i].s));
 $("file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;let j;try{j=JSON.parse(await f.text())}catch(x){return toast("File non leggibile")}
- if(j.app===KEY&&j.type==="start"&&validBase(j.base)){st.base=j.base;if(!st.log.length&&["1","2","3"].includes(j.next))st.next=j.next;save();render();return toast("Carichi di partenza importati")}
- if(j.app===KEY&&j.type==="backup"&&valid(j.data)&&validBase(j.data.base||{}))return ask("Ripristinare il backup?","Sostituisce tutti i dati presenti su questo telefono ("+j.data.log.length+" sedute nel file).","Ripristina",()=>{st=Object.assign(blank(),j.data);const D=st.draft;if(D&&!(PLAN[D.p]&&D.ex&&flat(D.p).every(i=>D.ex[i]&&Array.isArray(D.ex[i].s)&&Array.isArray(D.ex[i].w))))st.draft=null;save();render();toast("Backup ripristinato")});
+ if(j.app===KEY&&j.type==="start"&&validBase(j.base)){st.base=Object.assign({},st.base,j.base);if(!st.log.length&&["1","2","3"].includes(j.next))st.next=j.next;save();render();return toast("Carichi importati")}
+ if(j.app===KEY&&j.type==="backup"&&valid(j.data)&&validBase(j.data.base||{}))return ask("Ripristinare il backup?","Sostituisce tutti i dati presenti su questo telefono ("+j.data.log.length+" sedute nel file).","Ripristina",()=>{st=Object.assign(blank(),j.data);align();const D=st.draft;if(D&&!(PLAN[D.p]&&D.ex&&flat(D.p).every(i=>D.ex[i]&&Array.isArray(D.ex[i].s)&&Array.isArray(D.ex[i].w))))st.draft=null;save();render();toast("Backup ripristinato")});
  toast("Questo file non è di questa app")};
 document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>go(b.dataset.v));
 /* ---- offline ---- */
@@ -136,5 +139,5 @@ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catc
 if("serviceWorker"in navigator){let reload=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reload)location.reload()});
  navigator.serviceWorker.register("sw.js").then(r=>{const nw=w=>{if(w&&navigator.serviceWorker.controller){$("banner").innerHTML=`<span>Nuova versione pronta</span><button class="b" id="up">Aggiorna</button>`;$("up").onclick=()=>{reload=true;w.postMessage("vai")}}};
   if(r.waiting)nw(r.waiting);r.addEventListener("updatefound",()=>{const w=r.installing;w.addEventListener("statechange",()=>{if(w.state==="installed")nw(w)})});return navigator.serviceWorker.ready}).then(()=>{offline=true;if(view==="opzioni")render();if(!localStorage.getItem(KEY+"-off")){localStorage.setItem(KEY+"-off","1");toast("Pronta offline")}}).catch(()=>{})}
-if(st.draft&&count(st.draft))view="lavoro";render();
+align();if(st.draft&&count(st.draft))view="lavoro";render();
 })();
