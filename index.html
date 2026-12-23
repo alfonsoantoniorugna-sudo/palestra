@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Palestra 1-2-3</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Palestra"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#17171A" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="style.css"></head>
+<body><div id="banner"></div><main id="app"></main>
+<div id="timer" hidden><div><span id="tn"></span><b id="tt"></b></div><button type="button" class="b" id="tp">Apri</button><button type="button" class="b" id="ts">Salta</button></div>
+<nav id="nav"><button data-v="home">Allenamento</button><button data-v="storico">Storico</button><button data-v="opzioni">Opzioni</button></nav>
+<dialog id="info"></dialog><dialog id="ask"></dialog><div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script src="anim.js"></script><script src="data.js"></script><script src="app.js"></script></body></html>
