@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-const VER="2.1",KEY="palestra123",$=i=>document.getElementById(i),app=$("app");
+const VER="2.2",KEY="palestra123",$=i=>document.getElementById(i),app=$("app");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const blank=()=>({v:1,next:"1",log:[],base:{},draft:null,backup:null});
 let st=load(),view="home",stopAnim=null,sel=null,offline=false,lock=null,ac=null;
@@ -17,8 +17,11 @@ function lastOf(id){for(let i=st.log.length-1;i>=0;i--){const e=st.log[i].ex[id]
 function lastTx(id){const l=lastOf(id),x=EX[id];if(!l||!l.s||!l.s.length)return x.body?"":"Prima volta: scegli un carico che ti lasci 2-3 ripetizioni di margine.";
  if(x.body&&!l.s.some(s=>s.k))return"Ultima volta ("+date(l.at)+"): "+l.s.map(s=>it(s.r)+(x.sec?" s":"")).join(" · ");
  return"Ultima volta ("+date(l.at)+"): "+(l.s.every(s=>s.k===l.s[0].k)&&l.s[0].k!=null?it(l.s[0].k)+" kg × "+l.s.map(s=>it(s.r)).join("-"):l.s.map(s=>(s.k!=null?it(s.k)+" kg × ":"")+it(s.r)).join(" · "))}
-const ready=id=>{const l=lastOf(id),x=EX[id];return!!(l&&!l.base&&!x.body&&x.max&&l.s.length>=x.sets&&l.s.every(s=>s.r>=x.max))};
-const sugg=(id,i)=>{const l=lastOf(id);if(!l)return null;if(l.kg!=null)return l.kg;const s=l.s[Math.min(i,l.s.length-1)];return s?s.k:null};
+const ready=id=>{const l=lastOf(id),x=EX[id];return!!(l&&!l.base&&!x.body&&x.max&&main(l).length>=x.sets&&main(l).every(s=>s.r>=x.max))};
+const sugg=(id,i)=>{const l=lastOf(id);if(!l)return null;if(l.kg!=null)return l.kg;const m=main(l),s=m[Math.min(i,m.length-1)];return s?s.k:null};
+/* drop set: riga in più dopo l'ultima serie, salvata con d:1 e tenuta fuori da progressione e confronti */
+const isDrop=(id,i)=>!!EX[id].drop&&i>=EX[id].sets,main=l=>l&&l.s?l.s.filter(s=>!s.d):[],lastDrop=id=>{const l=lastOf(id);return l&&l.s&&l.s.find(s=>s.d)||null};
+function dropKg(id){const x=EX[id],a=st.draft.ex[id].s.slice(0,x.sets).filter(s=>s.ok),k=a.length?num(a[a.length-1].k):sugg(id,x.sets-1);if(k==null)return null;const m=main(lastOf(id)),p=lastDrop(id);return p&&p.k!=null&&m.length&&m[m.length-1].k===k?p.k:Math.round(k*.75/2.5)*2.5}
 /* ---- schermate ---- */
 const FLD={"1":"#FFD02E","2":"#7ED3B2","3":"#BFA8FF","P":"#FFB3C7"},DEEP={"1":"#F2B705","2":"#55BB95","3":"#A085F2","P":"#F68DA9"};
 const HERO={"1":["spinte-manubri",1],"2":["lat-machine",0],"3":["alzate-manubri",0],"P":["plank",0]};
@@ -40,32 +43,32 @@ function home(){const d=st.draft,n=d?d.p:st.next,pw=thisWeek(s=>s.p==="P"),gw=th
  $("go").onclick=()=>d?go("lavoro"):start(n);if($("imp0"))$("imp0").onclick=()=>$("file").click();
  stops.push(ANIM.stage($("hf"),EX[HERO[n][0]],HERO[n][1]));
  app.querySelectorAll(".tile").forEach(b=>b.onclick=()=>{const p=b.dataset.p;if(!st.draft||!count(st.draft))return start(p);ask("Hai "+PLAN[st.draft.p].n+" in corso","Terminala o eliminala prima di iniziarne un'altra.","Riprendi quella",()=>go("lavoro"))})}
-const rows=id=>{const x=EX[id];return x.sec&&x.lato?x.sets*2:x.sets};
+const rows=id=>{const x=EX[id];return x.sec&&x.lato?x.sets*2:x.sets+(x.drop||0)};
 function start(p){audio();st.draft={p,at:Date.now(),pg:0,ex:{},note:""};flat(p).forEach(id=>st.draft.ex[id]=empty(id));save();go("lavoro")}
 /* seduta iniziata con una versione precedente della scheda: aggiunge i nuovi esercizi, tiene solo le serie fatte dei vecchi */
-function align(){const d=st.draft;if(!d||!PLAN[d.p]||!d.ex)return;const ids=flat(d.p);for(const id in d.ex)if(!ids.includes(id)){const e=d.ex[id];e.s=EX[id]&&Array.isArray(e.s)?e.s.filter(s=>s.ok):[];if(!e.s.length)delete d.ex[id]}ids.forEach(id=>{if(!d.ex[id])d.ex[id]=empty(id)})}
+function align(){const d=st.draft;if(!d||!PLAN[d.p]||!d.ex)return;const ids=flat(d.p);for(const id in d.ex)if(!ids.includes(id)){const e=d.ex[id];e.s=EX[id]&&Array.isArray(e.s)?e.s.filter(s=>s.ok):[];if(!e.s.length)delete d.ex[id]}ids.forEach(id=>{const e=d.ex[id];if(!e)d.ex[id]=empty(id);else if(Array.isArray(e.s))while(e.s.length<rows(id))e.s.push({k:"",r:"",ok:0})})}
 const empty=id=>({s:Array.from({length:rows(id)},()=>({k:"",r:"",ok:0})),w:[]});
 const count=d=>Object.values(d.ex).reduce((a,e)=>a+e.s.filter(s=>s.ok).length,0),total=d=>Object.values(d.ex).reduce((a,e)=>a+e.s.length,0);
 const recT=s=>s%60?(s>60?Math.floor(s/60)+"'"+s%60+'"':s+'"'):s/60+"'";
 /* una pagina = un esercizio o un superset */
 const pages=()=>PLAN[st.draft.p].ex.map(e=>{const ids=[].concat(e),steps=[];for(let i=0;i<rows(ids[0]);i++)ids.forEach(id=>steps.push({id,i}));return{ids,steps}});
 const S=q=>st.draft.ex[q.id].s[q.i],full=g=>g.steps.every(q=>S(q).ok);
-const stepName=(q,g)=>{const x=EX[q.id];return g.ids.length>1?`Giro ${q.i+1} di ${x.sets}`:x.sec&&x.lato?`Serie ${Math.floor(q.i/2)+1} di ${x.sets}, lato ${q.i%2?"destro":"sinistro"}`:`Serie ${q.i+1} di ${x.sets}`};
-const prev=(id,i)=>{const l=lastOf(id);return l&&l.s&&l.s[i]||null};
-function fill(q){const s=S(q),x=EX[q.id],o=st.draft.ex[q.id].s;if(s.ok||x.sec)return;if(!x.body&&s.k===""){const b=q.i>0&&o[q.i-1].ok?num(o[q.i-1].k):sugg(q.id,q.i);if(b!=null)s.k=it(b)}if(s.r===""){const p=prev(q.id,q.i);s.r=String(p&&p.r?Math.min(p.r,x.max||p.r):parseInt(x.rep))}}
+const stepName=(q,g)=>{const x=EX[q.id];return isDrop(q.id,q.i)?"Drop set":g.ids.length>1?`Giro ${q.i+1} di ${x.sets}`:x.sec&&x.lato?`Serie ${Math.floor(q.i/2)+1} di ${x.sets}, lato ${q.i%2?"destro":"sinistro"}`:`Serie ${q.i+1} di ${x.sets}`};
+const prev=(id,i)=>isDrop(id,i)?lastDrop(id):main(lastOf(id))[i]||null;
+function fill(q){const s=S(q),x=EX[q.id],o=st.draft.ex[q.id].s;if(s.ok||x.sec)return;if(!x.body&&s.k===""){const b=isDrop(q.id,q.i)?dropKg(q.id):q.i>0&&o[q.i-1].ok?num(o[q.i-1].k):sugg(q.id,q.i);if(b!=null)s.k=it(b)}if(s.r===""){const p=prev(q.id,q.i);s.r=String(p&&p.r?(p.d?p.r:Math.min(p.r,x.max||p.r)):parseInt(x.rep))}}
 const setTx=(id,s)=>EX[id].sec?s.r+" s":(EX[id].body||s.k==null||s.k===""?"":it(num(s.k))+" kg × ")+s.r+(EX[id].body?" rip":"");
 function lavoro(){clear();const d=st.draft;if(!d)return go("home");const P=pages();d.pg=Math.max(0,Math.min(d.pg||0,P.length-1));const g=P[d.pg],q=pick&&g.steps.includes(g.steps[pick])?g.steps[pick]:pick===0?g.steps[0]:g.steps.find(s=>!S(s).ok),id=(q||g.steps[g.steps.length-1]).id,x=EX[id],s=q&&S(q),all=P.every(full);if(q)fill(q);
- const nx=g.ids.length>1&&q&&q.id===g.ids[0]?EX[g.ids[1]].n:"";
+ const nx=g.ids.length>1&&q&&q.id===g.ids[0]?EX[g.ids[1]].n:q&&x.drop&&q.i===x.sets-1?"il drop set":"",dr=q&&isDrop(id,q.i);
  app.innerHTML=`<div class="wk" style="${field(d.p)}"><div class="stage" id="stage"><div class="bar"><button class="ic" id="out">Esci</button><div class="segs" aria-hidden="true">${P.map((p,i)=>`<i class="${i===d.pg?"now":""}"><u style="width:${p.steps.filter(z=>S(z).ok).length/p.steps.length*100}%"></u></i>`).join("")}</div><button class="ic" id="list">Elenco</button></div>
  <button class="figs n${ANIM.views[id].length}" id="figs" aria-label="Apri le informazioni su ${esc(x.n)}"></button><div class="rest" id="rest" hidden></div></div>
  <div class="body"><div class="nm"><h1>${x.n}</h1><button class="b" id="inf">Info</button></div>
- <p class="meta">${x.sets} × ${x.rep}${x.sec?" s":""}${x.lato?" per lato":""}, recupero ${recT(x.rec)}${x.rir?", RIR "+x.rir:""}${x.alt?". "+x.alt:""}</p>${ready(id)?`<p class="up">La volta scorsa hai chiuso tutto: aumenta il carico</p>`:""}
- ${q?`<div class="entry"><p class="st"><b>${stepName(q,g)}</b>${nx?` poi subito ${nx}`:g.ids.length>1?" poi recuperi":""}</p>${x.sec?"":`<div class="ed ${x.body?"one":""}">${x.body?"":stepper("k",s.k,"kg",INC[id]||2.5)}${stepper("r",s.r,x.body?"ripetizioni":"rip.",1)}</div>`}
- <button class="go" id="ok">${x.sec?(s.ok?"Rifai "+x.sec+" secondi":"Avvia "+x.sec+" secondi"):s.ok?"Salva la correzione":g.ids.length>1?(id===g.ids[0]?"Curl":"Push down")+" fatto":"Serie "+(q.i+1)+" fatta"}</button>
+ <p class="meta">${x.sets} × ${x.rep}${x.sec?" s":""}${x.lato?" per lato":""}${x.drop?" + drop set":""}, recupero ${recT(x.rec)}${x.rir?", RIR "+x.rir:""}${x.alt?". "+x.alt:""}</p>${ready(id)?`<p class="up">La volta scorsa hai chiuso tutto: aumenta il carico</p>`:""}
+ ${q?`<div class="entry"><p class="st"><b>${stepName(q,g)}</b>${nx?` poi subito ${nx}`:g.ids.length>1?" poi recuperi":dr?" senza recupero, fino a cedimento":""}</p>${x.sec?"":`<div class="ed ${x.body?"one":""}">${x.body?"":stepper("k",s.k,"kg",INC[id]||2.5)}${stepper("r",s.r,x.body?"ripetizioni":"rip.",1)}</div>`}
+ <button class="go" id="ok">${x.sec?(s.ok?"Rifai "+x.sec+" secondi":"Avvia "+x.sec+" secondi"):s.ok?"Salva la correzione":g.ids.length>1?(id===g.ids[0]?"Curl":"Push down")+" fatto":dr?"Drop set fatto":"Serie "+(q.i+1)+" fatta"}</button>
  ${s.ok?`<button class="lnk" id="undo">Segna come non fatta</button>`:x.body?"":`<button class="lnk" id="warm">Segna come riscaldamento</button>`}</div>`
  :`<div class="entry"><p class="st"><b>Esercizio completato</b></p><button class="go" id="${all?"fin":"nxt"}">${all?"Termina "+PLAN[d.p].n:"Vai al prossimo"}</button></div>`}
  <table class="log ${g.ids.length>1?"sup":""}"><thead><tr><th scope="col">Serie</th><th scope="col">Oggi</th><th scope="col">Ultima volta</th></tr></thead><tbody>${g.ids.map(i=>d.ex[i].w.map((w,k)=>`<tr class="w"><th scope="row">Risc.</th><td><button data-dw="${i}" data-k="${k}" aria-label="Togli il riscaldamento ${esc(setTx(i,w))}">${setTx(i,w)}<span>Togli</span></button></td><td></td></tr>`).join("")).join("")}
- ${g.steps.map((z,k)=>{const v=S(z),p=prev(z.id,z.i),sx=EX[z.id];return`<tr class="${v.ok?"ok":""} ${z===q?"cur":""}"><th scope="row">${g.ids.length>1?z.i+1+(z.id===g.ids[0]?" curl":" push"):sx.sec&&sx.lato?Math.floor(z.i/2)+1+(z.i%2?" dx":" sx"):z.i+1}</th><td><button data-st="${k}" aria-label="${v.ok?"Correggi":"Vai a"} serie ${z.i+1}">${v.ok?setTx(z.id,v):z===q?"adesso":"da fare"}</button></td><td>${p?setTx(z.id,p):""}</td></tr>`}).join("")}</tbody></table>
+ ${g.steps.map((z,k)=>{const v=S(z),p=prev(z.id,z.i),sx=EX[z.id];return`<tr class="${v.ok?"ok":""} ${z===q?"cur":""}"><th scope="row">${g.ids.length>1?z.i+1+(z.id===g.ids[0]?" curl":" push"):sx.sec&&sx.lato?Math.floor(z.i/2)+1+(z.i%2?" dx":" sx"):isDrop(z.id,z.i)?"Drop":z.i+1}</th><td><button data-st="${k}" aria-label="${v.ok?"Correggi":"Vai a"} ${isDrop(z.id,z.i)?"drop set":"serie "+(z.i+1)}">${v.ok?setTx(z.id,v):z===q?"adesso":"da fare"}</button></td><td>${p?setTx(z.id,p):""}</td></tr>`}).join("")}</tbody></table>
  <div class="pn"><button class="b" id="pv" ${d.pg?"":"hidden"}>Precedente</button><button class="b" id="nx2" ${d.pg<P.length-1?"":"hidden"}>Successivo</button></div></div></div>`;
  stops.push(ANIM.stage($("figs"),x));
  const move=n=>{if(n<0||n>=P.length)return;d.pg=n;pick=null;save();lavoro();scrollTo(0,0)},on=(i,f)=>{if($(i))$(i).onclick=f};
@@ -82,12 +85,12 @@ const stepper=(f,v,l,by)=>`<div class="sp" data-f="${f}"><button data-by="${-by}
 function elenco(P,move){const d=$("ask");d.innerHTML=`<div class="in"><div class="nm"><h2>${PLAN[st.draft.p].n}</h2><button class="b" id="ec">Chiudi</button></div><div class="el">${P.map((p,i)=>`<button data-g="${i}" ${i===st.draft.pg?'aria-current="true"':""}><span>${p.ids.map(z=>EX[z].n).join(" + ")}</span><b>${p.steps.filter(z=>S(z).ok).length}/${p.steps.length}</b></button>`).join("")}</div><button class="go" id="et">Termina ${PLAN[st.draft.p].n}</button><button class="lnk" id="ed">Elimina questa seduta</button></div>`;
  d.showModal();$("ec").onclick=()=>d.close();d.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{d.close();move(+b.dataset.g)});$("et").onclick=()=>{d.close();finish()};$("ed").onclick=()=>{d.close();ask("Eliminare la seduta?","Le serie segnate andranno perse.","Elimina",()=>{st.draft=null;save();stopT();go("home")})}}
 function done(id,i){const d=st.draft,x=EX[id],P=pages(),gi=P.findIndex(p=>p.ids.includes(id)),g=P[gi],q=g.steps.find(z=>z.id===id&&z.i===i);S(q).ok=1;if(x.sec)S(q).r=String(x.sec);pick=null;
- const mate=g.ids.length>1&&g.ids.find(z=>z!==id),half=mate&&!S({id:mate,i}).ok,side=x.sec&&x.lato&&i%2===0&&!S({id,i:i+1}).ok;let nxt="";
- if(!half&&!side){if(full(g)){let n=P.findIndex((p,k)=>k>gi&&!full(p));if(n<0)n=P.findIndex(p=>!full(p));if(n>=0){d.pg=n;nxt=EX[P[n].ids[0]].n}}else nxt=x.n;}
- save();if(half||side||!nxt)stopT();else startT(x.rec,nxt);if(view==="lavoro"){lavoro();scrollTo(0,0)}
- if(half)toast("Subito: "+EX[mate].n);else if(side)toast("Cambia lato");else if(!nxt)toast("Tutte le serie fatte")}
+ const mate=g.ids.length>1&&g.ids.find(z=>z!==id),half=mate&&!S({id:mate,i}).ok,side=x.sec&&x.lato&&i%2===0&&!S({id,i:i+1}).ok,drp=x.drop&&i===x.sets-1&&!S({id,i:i+1}).ok;let nxt="";
+ if(!half&&!side&&!drp){if(full(g)){let n=P.findIndex((p,k)=>k>gi&&!full(p));if(n<0)n=P.findIndex(p=>!full(p));if(n>=0){d.pg=n;nxt=EX[P[n].ids[0]].n}}else nxt=x.n;}
+ save();if(half||side||drp||!nxt)stopT();else startT(x.rec,nxt);if(view==="lavoro"){lavoro();scrollTo(0,0)}
+ if(half)toast("Subito: "+EX[mate].n);else if(side)toast("Cambia lato");else if(drp)toast("Subito: scala il peso e continua");else if(!nxt)toast("Tutte le serie fatte")}
 function finish(){const d=st.draft,n=count(d);if(!n)return ask("Nessuna serie segnata","Spunta almeno una serie per salvare la seduta.","Ho capito",()=>{},"Chiudi");
- const go2=()=>{const ex={};for(const id in d.ex){const s=d.ex[id].s.map(q=>q.ok?{k:EX[id].body?null:num(q.k),r:EX[id].sec||num(q.r)}:null);if(s.some(q=>q))ex[id]={s:s.filter(q=>q),w:d.ex[id].w.filter(q=>num(q.r)!=null).map(q=>({k:num(q.k),r:num(q.r)}))}}
+ const go2=()=>{const ex={};for(const id in d.ex){const s=d.ex[id].s.map((q,i)=>q.ok?Object.assign({k:EX[id].body?null:num(q.k),r:EX[id].sec||num(q.r)},isDrop(id,i)?{d:1}:{}):null);if(s.some(q=>q))ex[id]={s:s.filter(q=>q),w:d.ex[id].w.filter(q=>num(q.r)!=null).map(q=>({k:num(q.k),r:num(q.r)}))}}
   const keep=JSON.stringify(st);st.log.push({p:d.p,at:d.at,end:Date.now(),ex});if(d.p!=="P")st.next=String(+d.p%3+1);st.draft=null;if(!save()){st=JSON.parse(keep);return}stopT();go("home");toast(d.p==="P"?"Posturale salvata":"Salvata. La prossima è la Scheda "+st.next)};
  n<total(d)?ask("Terminare "+PLAN[d.p].n+"?","Hai segnato "+n+" serie su "+total(d)+". Salvo solo quelle.","Termina",go2):go2()}
 /* ---- info ---- */
@@ -117,7 +120,7 @@ function cal(){const w=week(),D=864e5;let h="";for(let r=4;r>=0;r--)for(let g=0;
 function storico(){const own=Object.keys(PLAN).find(p=>flat(p).includes(sel));sel=sel||flat("1")[0];const p=own||"1";
  app.innerHTML=`<div class="pg"><h1>Storico</h1>${cal()}</div><section class="prog" style="${field(p)}"><label for="se">Progressi</label><select id="se">${["1","2","3","P"].map(p=>`<optgroup label="${PLAN[p].n}">${flat(p).map(i=>`<option value="${i}" ${i===sel?"selected":""}>${EX[i].n}</option>`).join("")}</optgroup>`).join("")}</select>${chart(sel)}</section><div class="pg"><h2>Sedute</h2>${st.log.length?`<div class="ses">${st.log.map((s,i)=>`<button data-s="${i}"><i style="background:${FLD[s.p]}">${s.p}</i><span><b>${PLAN[s.p].n}</b>${date(s.at)}</span><em>${Object.values(s.ex).reduce((a,e)=>a+e.s.length,0)} serie</em></button>`).reverse().join("")}</div>`:`<p class="mut">Termina la prima scheda e la ritrovi qui.</p>`}</div>`;
  $("se").onchange=e=>{sel=e.target.value;const y=scrollY;storico();scrollTo(0,y);$("se").focus()};app.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>detail(+b.dataset.s))}
-function detail(i){const s=st.log[i],d=$("ask");d.innerHTML=`<div class="in"><h2>${PLAN[s.p].n}, ${date(s.at)}</h2>${Object.keys(s.ex).map(id=>`<h3>${esc((EX[id]||{n:id}).n)}</h3><p>${s.ex[id].s.map(q=>setTx(id,q)).join(", ")}</p>`).join("")}<div class="btns"><button class="b" id="dx">Elimina</button><button class="b ink" id="dc">Chiudi</button></div></div>`;d.showModal();$("dc").onclick=()=>d.close();$("dx").onclick=()=>{d.close();ask("Eliminare questa seduta?","Non si può annullare.","Elimina",()=>{st.log.splice(i,1);save();render()})}}
+function detail(i){const s=st.log[i],d=$("ask");d.innerHTML=`<div class="in"><h2>${PLAN[s.p].n}, ${date(s.at)}</h2>${Object.keys(s.ex).map(id=>`<h3>${esc((EX[id]||{n:id}).n)}</h3><p>${s.ex[id].s.map(q=>setTx(id,q)+(q.d?" (drop)":"")).join(", ")}</p>`).join("")}<div class="btns"><button class="b" id="dx">Elimina</button><button class="b ink" id="dc">Chiudi</button></div></div>`;d.showModal();$("dc").onclick=()=>d.close();$("dx").onclick=()=>{d.close();ask("Eliminare questa seduta?","Non si può annullare.","Elimina",()=>{st.log.splice(i,1);save();render()})}}
 /* ---- opzioni e backup ---- */
 function opzioni(){app.innerHTML=`<div class="pg"><h1>Opzioni</h1><section><h2>Prossima scheda</h2><p class="mut">Cambiala se hai saltato un giorno.</p><div class="three">${["1","2","3"].map(n=>`<button data-n="${n}" style="${field(n)}" aria-pressed="${st.next===n}" aria-label="Scheda ${n}">${n}</button>`).join("")}</div></section>
 <section><h2>Backup</h2><p class="mut">I dati stanno solo su questo telefono. Se cancelli l'app li perdi: salva una copia ogni tanto. ${st.backup?"Ultima copia: "+date(st.backup)+".":"Non hai ancora una copia."}</p><div class="btns"><button class="b ink" id="exp">Esporta backup</button><button class="b" id="imp">Importa un file</button></div></section>
