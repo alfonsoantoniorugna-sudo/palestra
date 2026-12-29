@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-const VER="2.3",KEY="palestra123",$=i=>document.getElementById(i),app=$("app");
+const VER="2.4",KEY="palestra123",$=i=>document.getElementById(i),app=$("app");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const blank=()=>({v:1,next:"1",log:[],base:{},draft:null,backup:null});
 let st=load(),view="home",stopAnim=null,sel=null,offline=false,lock=null,ac=null;
@@ -33,7 +33,7 @@ const clear=()=>{stops.forEach(f=>f());stops=[]};
 function render(){clear();document.body.classList.toggle("focus",view==="lavoro"&&!!st.draft);document.querySelectorAll("#nav button").forEach(b=>b.dataset.v===view?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));({home,lavoro,storico,opzioni}[view])();bar()}
 function go(v){view=v;pick=null;render();scrollTo(0,0)}
 const standalone=()=>navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;
-const still=(p,u)=>{const[id,v]=HERO[p],act={};EX[id].mu.forEach(m=>act[m[1]]=m[2]);const vb=ANIM.views[id][v].vb;return`<svg viewBox="${vb.join(" ")}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${ANIM.still(id,act,u,1,0,1)[v]}</svg>`};
+const still=(p,u)=>{const[id,v]=HERO[p],act={};EX[id].mu.forEach(m=>act[m[1]]=m[2]);const vb=ANIM.views[id][v].hv||ANIM.views[id][v].vb;return`<svg viewBox="${vb.join(" ")}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${ANIM.still(id,act,u,1,0,1)[v]}</svg>`};
 function home(){const d=st.draft,n=d?d.p:st.next,pw=thisWeek(s=>s.p==="P"),gw=thisWeek(s=>s.p!=="P"),oth=["1","2","3"].filter(p=>p!==n);
  app.innerHTML=`<section class="hero" style="${field(n)}"><p class="wk0">${gw?gw+(gw===1?" allenamento":" allenamenti")+" questa settimana":"Settimana ancora da iniziare"}</p>${n==="P"?"":`<span class="big" aria-hidden="true">${n}</span>`}<div class="fig ${n==="P"?"wide":""}" id="hf"></div>
  <div class="ht"><h1><small>${n==="P"?"Posturale":"Scheda "+n}</small>${PLAN[n].s}</h1><button class="go" id="go">${d?"Riprendi, "+count(d)+" serie su "+total(d):"Inizia"}</button></div></section>`
