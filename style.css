@@ -64,8 +64,8 @@ ul{margin:6px 0;padding-left:20px}li{margin:5px 0}
 .ed:not(.one){grid-template-columns:1.32fr 1fr}.sp input.lng{font-size:36px}.log.sup tbody th{width:96px}.figs.n2 svg{margin:0 -20px}.figs.n2{padding:0 14px}
 /* animazioni: fondo ardesia, figura chiara */
 :root{--sl:linear-gradient(#5D6675,#474F5C)}
-.stage{height:352px;background:var(--sl)}.stage>.bar{color:#fff}.views{background:var(--sl)}
+.stage{height:384px;background:var(--sl)}.stage>.bar{color:#fff}.views{background:var(--sl)}
 .hero .fig,.tf{filter:none}
-@media(max-height:720px){.stage{height:286px}}
+@media(max-height:720px){.stage{height:300px}}
 .stage .segs i{border-color:currentColor}.stage .segs u{background:currentColor}
 .stage:has(#rest:not([hidden]))>.bar{color:var(--k)}

@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-const VER="2.4",KEY="palestra123",$=i=>document.getElementById(i),app=$("app");
+const VER="2.5",KEY="palestra123",$=i=>document.getElementById(i),app=$("app");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const blank=()=>({v:1,next:"1",log:[],base:{},draft:null,backup:null});
 let st=load(),view="home",stopAnim=null,sel=null,offline=false,lock=null,ac=null;
